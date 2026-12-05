@@ -2,6 +2,7 @@ use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, Meta, Title};
 use serde::Deserialize;
 use std::collections::HashMap;
+use text_kit::escape_html;
 use wasm_bindgen::prelude::*;
 
 // Theme data structure matching VS Code theme JSON
@@ -37,10 +38,7 @@ fn load_theme_data() -> Vec<(&'static str, &'static str)> {
     // We embed themes as static strings
     macro_rules! embed_theme {
         ($file:expr) => {
-            (
-                $file,
-                include_str!(concat!("../../themes/", $file)),
-            )
+            ($file, include_str!(concat!("../../themes/", $file)))
         };
     }
 
@@ -136,7 +134,10 @@ pub fn App() -> impl IntoView {
 
     let current_theme = Signal::derive(move || {
         let idx = selected_idx.get();
-        themes.get(idx).cloned().unwrap_or_else(|| themes[0].clone())
+        themes
+            .get(idx)
+            .cloned()
+            .unwrap_or_else(|| themes[0].clone())
     });
 
     view! {
@@ -470,10 +471,41 @@ fn PaletteSection(theme: Signal<Theme>) -> impl IntoView {
 
 // Simple Rust syntax highlighting
 fn highlight_rust(line: &str, _theme: &Theme) -> String {
-    let keywords = ["use", "pub", "struct", "impl", "fn", "let", "mut", "if", "else",
-                    "match", "return", "self", "Self", "enum", "trait", "where", "derive",
-                    "macro_rules", "const", "static", "type", "mod", "crate", "super",
-                    "for", "while", "loop", "in", "ref", "move", "async", "await", "dyn"];
+    let keywords = [
+        "use",
+        "pub",
+        "struct",
+        "impl",
+        "fn",
+        "let",
+        "mut",
+        "if",
+        "else",
+        "match",
+        "return",
+        "self",
+        "Self",
+        "enum",
+        "trait",
+        "where",
+        "derive",
+        "macro_rules",
+        "const",
+        "static",
+        "type",
+        "mod",
+        "crate",
+        "super",
+        "for",
+        "while",
+        "loop",
+        "in",
+        "ref",
+        "move",
+        "async",
+        "await",
+        "dyn",
+    ];
 
     let mut result = String::new();
     let chars: Vec<char> = line.chars().collect();
@@ -482,7 +514,10 @@ fn highlight_rust(line: &str, _theme: &Theme) -> String {
     while i < chars.len() {
         let c = chars[i];
         if c == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
-            result.push_str(&format!(r#"<span style="color: #726D89; font-style: italic;">{}</span>"#, html_escape(&line[i..])));
+            result.push_str(&format!(
+                r#"<span style="color: #726D89; font-style: italic;">{}</span>"#,
+                escape_html(&line[i..])
+            ));
             break;
         } else if c == '"' {
             let start = i;
@@ -490,14 +525,29 @@ fn highlight_rust(line: &str, _theme: &Theme) -> String {
             while i < chars.len() && chars[i] != '"' {
                 i += 1;
             }
-            if i < chars.len() { i += 1; }
-            result.push_str(&format!(r#"<span style="color: #A6C18B">{}</span>"#, html_escape(&line[start..i])));
-        } else if c.is_ascii_digit() {
-            let start = i;
-            while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.' || chars[i] == '_' || chars[i] == 'f' || chars[i] == 'u' || chars[i] == 'i') {
+            if i < chars.len() {
                 i += 1;
             }
-            result.push_str(&format!(r#"<span style="color: #FFCB6B">{}</span>"#, &line[start..i]));
+            result.push_str(&format!(
+                r#"<span style="color: #A6C18B">{}</span>"#,
+                escape_html(&line[start..i])
+            ));
+        } else if c.is_ascii_digit() {
+            let start = i;
+            while i < chars.len()
+                && (chars[i].is_ascii_digit()
+                    || chars[i] == '.'
+                    || chars[i] == '_'
+                    || chars[i] == 'f'
+                    || chars[i] == 'u'
+                    || chars[i] == 'i')
+            {
+                i += 1;
+            }
+            result.push_str(&format!(
+                r#"<span style="color: #FFCB6B">{}</span>"#,
+                &line[start..i]
+            ));
         } else if c.is_alphabetic() || c == '_' {
             let start = i;
             while i < chars.len() && (chars[i].is_alphanumeric() || chars[i] == '_') {
@@ -507,8 +557,17 @@ fn highlight_rust(line: &str, _theme: &Theme) -> String {
             if keywords.contains(&word) {
                 result.push_str(&format!(r#"<span style="color: #BE9AF7">{}</span>"#, word));
             } else if word.starts_with(char::is_uppercase) && word.len() > 1 {
-                result.push_str(&format!(r#"<span style="color: #E8C990; font-style: italic;">{}</span>"#, word));
-            } else if word == "true" || word == "false" || word == "None" || word == "Some" || word == "Ok" || word == "Err" {
+                result.push_str(&format!(
+                    r#"<span style="color: #E8C990; font-style: italic;">{}</span>"#,
+                    word
+                ));
+            } else if word == "true"
+                || word == "false"
+                || word == "None"
+                || word == "Some"
+                || word == "Ok"
+                || word == "Err"
+            {
                 result.push_str(&format!(r#"<span style="color: #E8C990">{}</span>"#, word));
             } else if word == "println" || word == "format" || word == "vec" || word == "String" {
                 result.push_str(&format!(r#"<span style="color: #74D7C8">{}</span>"#, word));
@@ -521,14 +580,7 @@ fn highlight_rust(line: &str, _theme: &Theme) -> String {
         }
     }
 
-    html_escape(&result)
-}
-
-fn html_escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-     .replace('<', "&lt;")
-     .replace('>', "&gt;")
-     .replace('"', "&quot;")
+    escape_html(&result)
 }
 
 // =============================================================================
@@ -545,10 +597,14 @@ struct Rgb {
 
 impl Rgb {
     fn from_bytes(r: u8, g: u8, b: u8) -> Self {
-        Self { r: r as f64, g: g as f64, b: b as f64 }
+        Self {
+            r: r as f64,
+            g: g as f64,
+            b: b as f64,
+        }
     }
 
-    fn to_hex(&self) -> String {
+    fn to_hex(self) -> String {
         format!(
             "#{:02X}{:02X}{:02X}",
             self.r.round().clamp(0.0, 255.0) as u8,
@@ -557,7 +613,7 @@ impl Rgb {
         )
     }
 
-    fn to_hsl(&self) -> (f64, f64, f64) {
+    fn to_hsl(self) -> (f64, f64, f64) {
         let r = self.r / 255.0;
         let g = self.g / 255.0;
         let b = self.b / 255.0;
@@ -568,7 +624,11 @@ impl Rgb {
             (0.0, 0.0, l)
         } else {
             let d = max - min;
-            let s = if l > 0.5 { d / (2.0 - max - min) } else { d / (max + min) };
+            let s = if l > 0.5 {
+                d / (2.0 - max - min)
+            } else {
+                d / (max + min)
+            };
             let h = if (max - r).abs() < 1e-10 {
                 (g - b) / d + if g < b { 6.0 } else { 0.0 }
             } else if (max - g).abs() < 1e-10 {
@@ -600,14 +660,24 @@ fn k_means_colors(pixels: &[Rgb], k: usize, max_iter: usize) -> Vec<Rgb> {
     centroids.push(pixels[0]);
 
     for _ in 1..k {
-        let mut distances: Vec<f64> = pixels.iter().map(|p| {
-            centroids.iter().map(|c| p.distance_sq(c)).fold(f64::MAX, f64::min)
-        }).collect();
+        let distances: Vec<f64> = pixels
+            .iter()
+            .map(|p| {
+                centroids
+                    .iter()
+                    .map(|c| p.distance_sq(c))
+                    .fold(f64::MAX, f64::min)
+            })
+            .collect();
         let total: f64 = distances.iter().sum();
-        if total < 1e-10 { break; }
+        if total < 1e-10 {
+            break;
+        }
 
         // Simple deterministic selection: pick the pixel with max distance
-        let (idx, _) = distances.iter().enumerate()
+        let (idx, _) = distances
+            .iter()
+            .enumerate()
             .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap())
             .unwrap();
         centroids.push(pixels[idx]);
@@ -621,7 +691,9 @@ fn k_means_colors(pixels: &[Rgb], k: usize, max_iter: usize) -> Vec<Rgb> {
         // Assign pixels to nearest centroid
         let mut changed = false;
         for (i, pixel) in pixels.iter().enumerate() {
-            let (best_idx, _) = centroids.iter().enumerate()
+            let (best_idx, _) = centroids
+                .iter()
+                .enumerate()
                 .map(|(j, c)| (j, pixel.distance_sq(c)))
                 .min_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap())
                 .unwrap();
@@ -630,7 +702,9 @@ fn k_means_colors(pixels: &[Rgb], k: usize, max_iter: usize) -> Vec<Rgb> {
                 changed = true;
             }
         }
-        if !changed { break; }
+        if !changed {
+            break;
+        }
 
         // Recompute centroids
         let mut sums = vec![[0.0f64; 3]; k];
@@ -659,12 +733,12 @@ fn k_means_colors(pixels: &[Rgb], k: usize, max_iter: usize) -> Vec<Rgb> {
 /// Shroom Space accent presets for matching
 const ACCENT_PRESETS: &[(&str, f64, f64, f64)] = &[
     ("purple", 280.0, 85.0, 80.0),
-    ("teal",    170.0, 58.0, 63.0),
-    ("green",   100.0, 27.0, 65.0),
-    ("amber",    40.0, 65.0, 77.0),
-    ("rose",      0.0, 68.0, 77.0),
-    ("sky",      200.0, 100.0, 75.0),
-    ("coral",     0.0, 62.0, 72.0),
+    ("teal", 170.0, 58.0, 63.0),
+    ("green", 100.0, 27.0, 65.0),
+    ("amber", 40.0, 65.0, 77.0),
+    ("rose", 0.0, 68.0, 77.0),
+    ("sky", 200.0, 100.0, 75.0),
+    ("coral", 0.0, 62.0, 72.0),
 ];
 
 /// Map extracted colors to nearest Shroom Space accent preset
@@ -684,7 +758,7 @@ fn map_to_accent(color: &Rgb) -> (String, String) {
 
 /// JS-callable function to extract dominant colors from RGBA pixel data
 #[wasm_bindgen]
-pub fn extract_colors(rgba_data: &[u8], width: u32, _height: u32, k: usize) -> JsValue {
+pub fn extract_colors(rgba_data: &[u8], _width: u32, _height: u32, k: usize) -> JsValue {
     // Sample pixels (every 4th pixel for performance)
     let mut pixels = Vec::new();
     let stride = 4; // sample every 4th pixel
@@ -694,22 +768,26 @@ pub fn extract_colors(rgba_data: &[u8], width: u32, _height: u32, k: usize) -> J
             let g = rgba_data[i + 1];
             let b = rgba_data[i + 2];
             let a = rgba_data[i + 3];
-            if a > 128 { // skip transparent pixels
+            if a > 128 {
+                // skip transparent pixels
                 pixels.push(Rgb::from_bytes(r, g, b));
             }
         }
     }
 
     let centroids = k_means_colors(&pixels, k, 20);
-    let results: Vec<serde_json::Value> = centroids.iter().map(|c| {
-        let (accent_name, hex) = map_to_accent(c);
-        let (h, s, l) = c.to_hsl();
-        serde_json::json!({
-            "hex": hex,
-            "hsl": format!("{:.0},{:.0}%,{:.0}%", h, s * 100.0, l * 100.0),
-            "accent": accent_name,
+    let results: Vec<serde_json::Value> = centroids
+        .iter()
+        .map(|c| {
+            let (accent_name, hex) = map_to_accent(c);
+            let (h, s, l) = c.to_hsl();
+            serde_json::json!({
+                "hex": hex,
+                "hsl": format!("{:.0},{:.0}%,{:.0}%", h, s * 100.0, l * 100.0),
+                "accent": accent_name,
+            })
         })
-    }).collect();
+        .collect();
 
     serde_wasm_bindgen::to_value(&results).unwrap_or(JsValue::NULL)
 }
@@ -721,7 +799,8 @@ pub fn extract_colors(rgba_data: &[u8], width: u32, _height: u32, k: usize) -> J
 #[component]
 fn ColorExtractor(theme: Signal<Theme>) -> impl IntoView {
     let (extracted_colors, set_extracted_colors) = signal(Vec::<(String, String, String)>::new());
-    let (status_text, set_status_text) = signal(String::from("Upload an image to extract accent colors"));
+    let (status_text, set_status_text) =
+        signal(String::from("Upload an image to extract accent colors"));
 
     let on_upload = move |ev: leptos::ev::Event| {
         let input: web_sys::HtmlInputElement = ev.target().unwrap().unchecked_into();
@@ -732,22 +811,42 @@ fn ColorExtractor(theme: Signal<Theme>) -> impl IntoView {
                 set_status_text.set(format!("Processing {}...", file_name));
 
                 // Use wasm_bindgen closure to load image via canvas
-                let callback = Closure::wrap(Box::new(move |rgba_data: Vec<u8>, width: u32, height: u32| {
-                    let mut pixels = Vec::new();
-                    for i in (0..rgba_data.len()).step_by(16) { // sample every 4th pixel
-                        if i + 3 < rgba_data.len() && rgba_data[i + 3] > 128 {
-                            pixels.push(Rgb::from_bytes(rgba_data[i], rgba_data[i + 1], rgba_data[i + 2]));
+                let callback = Closure::wrap(Box::new(
+                    move |rgba_data: Vec<u8>, width: u32, height: u32| {
+                        let mut pixels = Vec::new();
+                        for i in (0..rgba_data.len()).step_by(16) {
+                            // sample every 4th pixel
+                            if i + 3 < rgba_data.len() && rgba_data[i + 3] > 128 {
+                                pixels.push(Rgb::from_bytes(
+                                    rgba_data[i],
+                                    rgba_data[i + 1],
+                                    rgba_data[i + 2],
+                                ));
+                            }
                         }
-                    }
-                    let centroids = k_means_colors(&pixels, 5, 20);
-                    let results: Vec<(String, String, String)> = centroids.iter().map(|c| {
-                        let (accent, hex) = map_to_accent(c);
-                        let (h, s, l) = c.to_hsl();
-                        (hex, format!("{:.0},{:.0}%,{:.0}%", h, s * 100.0, l * 100.0), accent)
-                    }).collect();
-                    set_extracted_colors.set(results);
-                    set_status_text.set(format!("Extracted {} colors from {} ({}x{})", centroids.len(), file_name, width, height));
-                }) as Box<dyn Fn(Vec<u8>, u32, u32)>);
+                        let centroids = k_means_colors(&pixels, 5, 20);
+                        let results: Vec<(String, String, String)> = centroids
+                            .iter()
+                            .map(|c| {
+                                let (accent, hex) = map_to_accent(c);
+                                let (h, s, l) = c.to_hsl();
+                                (
+                                    hex,
+                                    format!("{:.0},{:.0}%,{:.0}%", h, s * 100.0, l * 100.0),
+                                    accent,
+                                )
+                            })
+                            .collect();
+                        set_extracted_colors.set(results);
+                        set_status_text.set(format!(
+                            "Extracted {} colors from {} ({}x{})",
+                            centroids.len(),
+                            file_name,
+                            width,
+                            height
+                        ));
+                    },
+                ) as Box<dyn Fn(Vec<u8>, u32, u32)>);
 
                 // For now, just show a placeholder message
                 // Full implementation requires JS interop for canvas image loading
